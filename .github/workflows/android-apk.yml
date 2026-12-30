@@ -1,0 +1,57 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Source/GodotStarter/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check project files
+        shell: bash
+        run: |
+          test -f Source/GodotStarter/project.godot || {
+            echo "::error::Godot project not found at Source/GodotStarter/project.godot. Upload the Stage 13 AP3 source archive contents first."
+            exit 1
+          }
+          test -f Source/GodotStarter/Main.tscn
+
+      - name: Install Godot and Android export templates
+        uses: chickensoft-games/setup-godot@v1
+        with:
+          version: 4.3.3
+          use-dotnet: false
+          include-templates: true
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Export debug APK
+        working-directory: Source/GodotStarter
+        run: |
+          mkdir -p ../../build
+          godot --headless --path . --editor --quit
+          godot --headless --path . --export-debug "Android" ../../build/RUSSIA_RP_Krasnodar-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RUSSIA-RP-Krasnodar-debug-apk
+          path: build/RUSSIA_RP_Krasnodar-debug.apk
+          if-no-files-found: error
+          retention-days: 14
