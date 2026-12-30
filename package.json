@@ -1,0 +1,10 @@
+{
+  "name": "russia-rp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Realtime multiplayer backend for RUSSIA RP",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.3" },
+  "engines": { "node": ">=20" }
+}
