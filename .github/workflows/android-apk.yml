@@ -116,7 +116,9 @@ jobs:
           else
             printf '\n[ preset.0.options ]\ngradle_build/use_gradle_build=false\n' >> "$PRESET"
           fi
-          grep -n '^gradle_build/use_gradle_build=' "$PRESET"
+          # SDK overrides are valid only when Gradle export is enabled.
+          sed -i '/^gradle_build\/min_sdk=/d; /^gradle_build\/target_sdk=/d' "$PRESET"
+          grep -nE '^gradle_build/(use_gradle_build|min_sdk|target_sdk)=' "$PRESET"
 
       - name: Export debug APK
         shell: bash
