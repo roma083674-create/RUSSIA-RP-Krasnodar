@@ -58,6 +58,17 @@ jobs:
           PY
           test -s "$PROJECT_DIR/icon.svg"
 
+      - name: Inspect Godot scene and gameplay scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== Project files ==="
+          find "$PROJECT_DIR" -maxdepth 3 -type f | sort | head -250
+          echo "=== Main scene ==="
+          sed -n '1,260p' "$PROJECT_DIR/Main.tscn"
+          echo "=== Gameplay scripts ==="
+          find "$PROJECT_DIR/Scripts" -maxdepth 2 -type f -name '*.gd' -print -exec sed -n '1,240p' {} ; || true
+
       - name: Enable Android ETC2 texture import required by Godot
         shell: bash
         run: |
