@@ -1,0 +1,251 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "RUSSIA_RP_Krasnodar_MASTER_STAGE13_AP3.zip"
+      - "Source/GodotStarter/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract Stage 13 AP3 and locate Godot project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="RUSSIA_RP_Krasnodar_MASTER_STAGE13_AP3.zip"
+          if [[ -f "$ARCHIVE" ]]; then unzip -oq "$ARCHIVE" -d .; fi
+          PROJECT_FILE="$(find . -type f -name project.godot -not -path './.git/*' -print -quit)"
+          if [[ -z "$PROJECT_FILE" ]]; then echo "::error::project.godot not found"; exit 1; fi
+          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
+          test -f "$PROJECT_DIR/Main.tscn" || { echo "::error::Main.tscn missing"; exit 1; }
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Godot project found: $PROJECT_DIR"
+
+      - name: Enable Android ETC2 texture import required by Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          data = p.read_text()
+          key = "textures/vram_compression/import_etc2_astc"
+          lines = data.splitlines()
+          found = False
+          in_rendering = False
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("[") and stripped.endswith("]"):
+                  in_rendering = stripped == "[rendering]"
+              elif in_rendering and stripped.startswith(key + " ="):
+                  lines[i] = key + " = true"
+                  found = True
+          if not found:
+              if "[rendering]" in lines:
+                  idx = lines.index("[rendering]")
+                  insert = idx + 1
+                  while insert < len(lines) and not lines[insert].strip().startswith("["):
+                      insert += 1
+                  lines.insert(insert, key + " = true")
+              else:
+                  lines.extend(["", "[rendering]", key + " = true"])
+          p.write_text("\n".join(lines) + "\n")
+          print("Enabled rendering/" + key)
+          PY
+      - name: Patch known Godot 4.3 GDScript incompatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          SCRIPT="$PROJECT_DIR/Scripts/MultiplayerPanel.gd"
+          test -f "$SCRIPT" || { echo "::error::MultiplayerPanel.gd not found"; exit 1; }
+          sed -i 's/\.pop_front()/\.remove_at(0)/g' "$SCRIPT"
+          if grep -n '\.pop_front()' "$SCRIPT"; then
+            echo "::error::Unsupported pop_front() call remains"; exit 1
+          fi
+          echo "Patched PackedStringArray front removal in $SCRIPT"
+
+      - name: Install Godot and Android export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Configure Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Godot 4.3 validates the complete Android toolchain, not just platform-tools.
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Generate minimal Godot 4.3 Android export preset
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          advanced_options=false
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          patches=PackedStringArray()
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          keystore/debug=""
+          keystore/debug_user=""
+          keystore/debug_password=""
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="1.0.0"
+          package/unique_name="com.russiarp.krasnodar"
+          package/name="RUSSIA RP"
+          package/signed=true
+          EOF
+          echo "Created minimal Android preset; Godot will use its own defaults for all other export options."
+
+      - name: Import Godot project and check scripts
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path "$PROJECT_DIR" --editor --quit 2>&1 | tee godot-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' godot-import.log; then
+            echo "::error::Godot script validation failed"
+            exit 1
+          fi
+
+      - name: Configure standard Android export (no custom Gradle template)
+        shell: bash
+        run: |
+          set -euo pipefail
+          PRESET="$PROJECT_DIR/export_presets.cfg"
+          test -f "$PRESET" || { echo "::error::Android export preset is missing"; exit 1; }
+          if grep -q '^gradle_build/use_gradle_build=' "$PRESET"; then
+            sed -i 's/^gradle_build\/use_gradle_build=.*/gradle_build\/use_gradle_build=false/' "$PRESET"
+          else
+            printf '\n[ preset.0.options ]\ngradle_build/use_gradle_build=false\n' >> "$PRESET"
+          fi
+          # SDK overrides are valid only when Gradle export is enabled.
+          sed -i '/^gradle_build\/min_sdk=/d; /^gradle_build\/target_sdk=/d' "$PRESET"
+          # Android package identifiers must use reverse-domain syntax.
+          if grep -q '^package\/unique_name=' "$PRESET"; then
+            sed -i 's|^package/unique_name=.*|package/unique_name="com.russiarp.krasnodar"|' "$PRESET"
+          else
+            sed -i '/^\[preset\.0\.options\]$/a package/unique_name="com.russiarp.krasnodar"' "$PRESET"
+          fi
+          grep -nE '^(gradle_build/use_gradle_build|package/unique_name)=' "$PRESET"
+
+      - name: Configure Godot Android SDK and debug signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+          if [[ ! -f "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          SETTINGS="$HOME/.config/godot/editor_settings-4.tres"
+          mkdir -p "$(dirname "$SETTINGS")"
+          cat > "$SETTINGS" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          sed -i 's|^keystore/debug=.*|keystore/debug="'"$HOME"'/.android/debug.keystore"|' "$PROJECT_DIR/export_presets.cfg"
+          sed -i 's|^keystore/debug_user=.*|keystore/debug_user="androiddebugkey"|' "$PROJECT_DIR/export_presets.cfg"
+          sed -i 's|^keystore/debug_password=.*|keystore/debug_password="android"|' "$PROJECT_DIR/export_presets.cfg"
+          echo "EditorSettings written as a valid Godot resource with SDK, Java and debug signing paths."
+
+      - name: Diagnose and export debug APK
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUTPUT_DIR="$GITHUB_WORKSPACE/$PROJECT_DIR/build"
+          mkdir -p "$OUTPUT_DIR"
+          echo "APK output directory: $OUTPUT_DIR"
+          test -d "$OUTPUT_DIR"
+          echo "=== Godot editor settings ==="
+          cat "$HOME/.config/godot/editor_settings-4.tres" || true
+          echo "=== Android export preset ==="
+          cat "$PROJECT_DIR/export_presets.cfg"
+          echo "=== Android template files ==="
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 3 -type f -name "android_*" -print || true
+          echo "=== Verbose Android export ==="
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
+          set +e
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$OUTPUT_DIR/RUSSIA_RP_Krasnodar-debug.apk" 2>&1 | tee android-export.log
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "=== Export diagnostics ==="
+          grep -Ei 'error|warning|android|sdk|keystore|template|preset|invalid|missing' android-export.log | tail -160 || true
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::Godot Android export failed; see diagnostics above"
+            exit "$status"
+          fi
+          test -s "$PROJECT_DIR/build/RUSSIA_RP_Krasnodar-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RUSSIA-RP-Krasnodar-debug-apk
+          path: ${{ github.workspace }}/RUSSIA_RP_Krasnodar/Source/GodotStarter/build/RUSSIA_RP_Krasnodar-debug.apk
+          if-no-files-found: error
+          retention-days: 14
