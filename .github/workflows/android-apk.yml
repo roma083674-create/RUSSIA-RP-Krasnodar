@@ -62,12 +62,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== Project files ==="
-          find "$PROJECT_DIR" -maxdepth 3 -type f | sort | head -250
-          echo "=== Main scene ==="
-          sed -n '1,260p' "$PROJECT_DIR/Main.tscn"
-          echo "=== Gameplay scripts ==="
-          find "$PROJECT_DIR/Scripts" -maxdepth 2 -type f -name '*.gd' -print -exec sed -n '1,240p' {} ; || true
+          echo "=== MAIN.GD ==="
+          cat "$PROJECT_DIR/main.gd"
+          echo "=== RP VEHICLE CONTROLLER ==="
+          cat "$PROJECT_DIR/Scripts/RPVehicleController.gd"
+          echo "=== CITY VISUALS ==="
+          cat "$PROJECT_DIR/Scripts/CityVisuals.gd"
+          echo "=== GAME HUD ==="
+          cat "$PROJECT_DIR/Scripts/GameHUD.gd"
+          echo "=== TABLET UI ==="
+          cat "$PROJECT_DIR/Scripts/TabletUI.gd"
+          echo "=== PROJECT SETTINGS ==="
+          cat "$PROJECT_DIR/project.godot"
 
       - name: Enable Android ETC2 texture import required by Godot
         shell: bash
