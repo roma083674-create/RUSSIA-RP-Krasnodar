@@ -106,7 +106,10 @@ jobs:
           fi
 
       - name: Install Android build template in project
-        run: godot --headless --path "$PROJECT_DIR" --install-android-build-template
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template --quit
 
       - name: Export debug APK
         shell: bash
