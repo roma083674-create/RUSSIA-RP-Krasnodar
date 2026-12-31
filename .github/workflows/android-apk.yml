@@ -105,12 +105,29 @@ jobs:
           architectures/x86=false
           architectures/x86_64=false
           version/code=1
-          version/name=""
+          version/name="1.0.0"
           package/unique_name="com.russiarp.krasnodar"
-          package/name=""
+          package/name="RUSSIA RP"
           package/signed=true
-          package/app_category=2
-          package/retain_data_on_uninstall=false
+          keystore/debug="~/.android/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
+          launcher_icons/main_192x192=""
+          launcher_icons/adaptive_foreground_432x432=""
+          launcher_icons/adaptive_background_432x432=""
+          one_click_deploy/clear_previous_install=true
+          screen/support_small=true
+          screen/support_normal=true
+          screen/support_large=true
+          screen/support_xlarge=true
+          screen/opengl_debug=false
+          xr_features/xr_mode=0
+          permissions/internet=true
+          permissions/read_external_storage=false
+          permissions/write_external_storage=false
           EOF
           fi
 
