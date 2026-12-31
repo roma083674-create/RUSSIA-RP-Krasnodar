@@ -62,8 +62,23 @@ jobs:
           packages: platform-tools
 
       - name: Configure Android SDK packages
+        shell: bash
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          set -euo pipefail
+          # Godot 4.3 validates the complete Android toolchain, not just platform-tools.
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Generate complete Godot 4.3 Android export preset
@@ -346,7 +361,10 @@ jobs:
               printf '%s\n' "$entry" >> "$SETTINGS"
             fi
           done
-          # Configure debug signing in editor settings as a fallback as well.
+          # Configure debug signing in editor settings and directly in the preset.
+          sed -i 's|^keystore/debug=.*|keystore/debug="'"$HOME"'/.android/debug.keystore"|' "$PROJECT_DIR/export_presets.cfg"
+          sed -i 's|^keystore/debug_user=.*|keystore/debug_user="androiddebugkey"|' "$PROJECT_DIR/export_presets.cfg"
+          sed -i 's|^keystore/debug_password=.*|keystore/debug_password="android"|' "$PROJECT_DIR/export_presets.cfg"
           for entry in 'export/android/debug_keystore = "'"$HOME"'/.android/debug.keystore"' 'export/android/debug_keystore_user = "androiddebugkey"' 'export/android/debug_keystore_pass = "android"'; do
             key="${entry%% =*}"
             if grep -q "^${key} =" "$SETTINGS"; then
