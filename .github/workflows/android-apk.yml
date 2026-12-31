@@ -146,11 +146,26 @@ jobs:
           done
           echo "Configured Android SDK path and temporary CI debug keystore"
 
-      - name: Export debug APK
+      - name: Diagnose and export debug APK
         shell: bash
         run: |
+          set -uo pipefail
           mkdir -p build
-          godot --headless --path "$PROJECT_DIR" --export-debug "Android" build/RUSSIA_RP_Krasnodar-debug.apk
+          echo "=== Godot editor settings ==="
+          cat "$HOME/.config/godot/editor_settings-4.tres" || true
+          echo "=== Android export preset ==="
+          cat "$PROJECT_DIR/export_presets.cfg"
+          echo "=== Verbose Android export ==="
+          set +e
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" build/RUSSIA_RP_Krasnodar-debug.apk 2>&1 | tee android-export.log
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "=== Export diagnostics ==="
+          grep -Ei 'error|warning|android|sdk|keystore|template|preset|invalid|missing' android-export.log | tail -160 || true
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::Godot Android export failed; see diagnostics above"
+            exit "$status"
+          fi
           test -s build/RUSSIA_RP_Krasnodar-debug.apk
 
       - name: Upload APK artifact
