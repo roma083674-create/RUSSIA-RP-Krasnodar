@@ -27,7 +27,6 @@ jobs:
           if [[ -f "$ARCHIVE" ]]; then
             unzip -oq "$ARCHIVE" -d .
           fi
-
           PROJECT_FILE="$(find . -type f -name project.godot -not -path './.git/*' -print -quit)"
           if [[ -z "$PROJECT_FILE" ]]; then
             echo "::error::project.godot was not found after extracting Stage 13 AP3."
@@ -50,10 +49,12 @@ jobs:
 
       - name: Install Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Configure Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Check Android export preset
