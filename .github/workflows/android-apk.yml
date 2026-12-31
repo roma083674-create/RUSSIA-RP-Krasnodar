@@ -31,6 +31,38 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Godot project found: $PROJECT_DIR"
 
+      - name: Enable Android ETC2 texture import required by Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          data = p.read_text()
+          key = "textures/vram_compression/import_etc2_astc"
+          lines = data.splitlines()
+          found = False
+          in_rendering = False
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("[") and stripped.endswith("]"):
+                  in_rendering = stripped == "[rendering]"
+              elif in_rendering and stripped.startswith(key + " ="):
+                  lines[i] = key + " = true"
+                  found = True
+          if not found:
+              if "[rendering]" in lines:
+                  idx = lines.index("[rendering]")
+                  insert = idx + 1
+                  while insert < len(lines) and not lines[insert].strip().startswith("["):
+                      insert += 1
+                  lines.insert(insert, key + " = true")
+              else:
+                  lines.extend(["", "[rendering]", key + " = true"])
+          p.write_text("\n".join(lines) + "\n")
+          print("Enabled rendering/" + key)
+          PY
       - name: Patch known Godot 4.3 GDScript incompatibility
         shell: bash
         run: |
