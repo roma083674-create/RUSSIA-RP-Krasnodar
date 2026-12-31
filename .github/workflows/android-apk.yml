@@ -335,7 +335,7 @@ jobs:
             if grep -q "^\\${key} =" "$SETTINGS"; then
               sed -i "s|^\\${key} =.*|\\${entry}|" "$SETTINGS"
             else
-              printf '%s\\n' "$entry" >> "$SETTINGS"
+              printf '%s\n' "$entry" >> "$SETTINGS"
             fi
           done
           # Configure debug signing in editor settings as a fallback as well.
