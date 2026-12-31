@@ -42,9 +42,9 @@ jobs:
           echo "Godot project found: $PROJECT_DIR"
 
       - name: Install Godot and Android export templates
-        uses: chickensoft-games/setup-godot@v1
+        uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.3-stable
+          version: 4.3.0
           use-dotnet: false
           include-templates: true
 
@@ -59,8 +59,12 @@ jobs:
       - name: Check Android export preset
         shell: bash
         run: |
+          if [[ ! -f "$PROJECT_DIR/export_presets.cfg" ]]; then
+            echo "::error::export_presets.cfg is missing."
+            exit 1
+          fi
           if ! grep -q '^\[preset\.' "$PROJECT_DIR/export_presets.cfg"; then
-            echo "::error::No Godot export preset found. Add an Android preset in export_presets.cfg before APK export."
+            echo "::error::No Godot export preset found."
             exit 1
           fi
           if ! grep -q '^name="Android"' "$PROJECT_DIR/export_presets.cfg"; then
