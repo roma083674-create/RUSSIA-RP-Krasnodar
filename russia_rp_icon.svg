@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#142d55"/><stop offset=".58" stop-color="#e45c38"/><stop offset="1" stop-color="#101827"/></linearGradient><linearGradient id="car" x2="0" y2="1"><stop stop-color="#303b4d"/><stop offset="1" stop-color="#05080e"/></linearGradient></defs>
+<rect width="512" height="512" rx="76" fill="url(#sky)"/>
+<circle cx="390" cy="112" r="52" fill="#ffd58b" opacity=".9"/>
+<path d="M0 255 70 202 118 226 183 166 232 218 290 174 356 229 414 181 512 244V340H0Z" fill="#1a2437"/>
+<path d="M80 270V192h35v78m-28-78v-25h20v25m-13-25v-20h7v20" fill="#d8d5ca"/>
+<path d="M57 270v-45h18v45m48 0v-55h17v55" fill="#d7d1c5"/>
+<path d="M204 285V220h15v-22h17v22h15v65m-40-65h57" fill="#ece7d9"/>
+<path d="M200 220h61v7h-61zM231 198h17v-17h-17z" fill="#f3eee1"/>
+<path d="M0 302h512v210H0z" fill="#111722"/>
+<path d="M0 326h512" stroke="#f4d45c" stroke-width="8" opacity=".8"/>
+<path d="M40 435 85 384h322l66 51-18 40H57z" fill="url(#car)" stroke="#d7dbe3" stroke-width="7"/>
+<path d="m137 389 34-48h132l45 48z" fill="#7fa3b8" stroke="#d6e5ec" stroke-width="6"/>
+<path d="M255 341v48" stroke="#d6e5ec" stroke-width="5"/>
+<circle cx="128" cy="465" r="25" fill="#090d14" stroke="#c6cbd3" stroke-width="8"/><circle cx="385" cy="465" r="25" fill="#090d14" stroke="#c6cbd3" stroke-width="8"/>
+<path d="M0 35h512" stroke="#fff" stroke-width="9" opacity=".9"/><path d="M0 47h512" stroke="#2563a6" stroke-width="8"/><path d="M0 59h512" stroke="#d73a36" stroke-width="8"/>
+<text x="256" y="306" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="61" fill="#fff" stroke="#101827" stroke-width="7" paint-order="stroke">RUSSIA RP</text>
+<text x="256" y="335" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="18" letter-spacing="5" fill="#fff">КРАСНОДАР</text>
+</svg>
