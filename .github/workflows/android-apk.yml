@@ -31,6 +31,18 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Godot project found: $PROJECT_DIR"
 
+      - name: Patch known Godot 4.3 GDScript incompatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          SCRIPT="$PROJECT_DIR/Scripts/MultiplayerPanel.gd"
+          test -f "$SCRIPT" || { echo "::error::MultiplayerPanel.gd not found"; exit 1; }
+          sed -i 's/\.pop_front()/\.remove_at(0)/g' "$SCRIPT"
+          if grep -n '\.pop_front()' "$SCRIPT"; then
+            echo "::error::Unsupported pop_front() call remains"; exit 1
+          fi
+          echo "Patched PackedStringArray front removal in $SCRIPT"
+
       - name: Install Godot and Android export templates
         uses: chickensoft-games/setup-godot@v2
         with:
@@ -82,11 +94,19 @@ jobs:
           architectures/x86_64=false
           EOF
           fi
-          echo "Android export preset ready:"
-          sed -n '1,80p' "$PROJECT_DIR/export_presets.cfg"
 
-      - name: Import Godot project
-        run: godot --headless --path "$PROJECT_DIR" --editor --quit
+      - name: Import Godot project and check scripts
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path "$PROJECT_DIR" --editor --quit 2>&1 | tee godot-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' godot-import.log; then
+            echo "::error::Godot script validation failed"
+            exit 1
+          fi
+
+      - name: Install Android build template in project
+        run: godot --headless --path "$PROJECT_DIR" --install-android-build-template
 
       - name: Export debug APK
         shell: bash
