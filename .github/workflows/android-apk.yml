@@ -216,7 +216,10 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$PROJECT_DIR/build"
+          OUTPUT_DIR="$GITHUB_WORKSPACE/$PROJECT_DIR/build"
+          mkdir -p "$OUTPUT_DIR"
+          echo "APK output directory: $OUTPUT_DIR"
+          test -d "$OUTPUT_DIR"
           echo "=== Godot editor settings ==="
           cat "$HOME/.config/godot/editor_settings-4.tres" || true
           echo "=== Android export preset ==="
@@ -228,7 +231,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
           set +e
-          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/RUSSIA_RP_Krasnodar-debug.apk" 2>&1 | tee android-export.log
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$OUTPUT_DIR/RUSSIA_RP_Krasnodar-debug.apk" 2>&1 | tee android-export.log
           status=${PIPESTATUS[0]}
           set -e
           echo "=== Export diagnostics ==="
@@ -243,6 +246,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RUSSIA-RP-Krasnodar-debug-apk
-          path: RUSSIA_RP_Krasnodar/Source/GodotStarter/build/RUSSIA_RP_Krasnodar-debug.apk
+          path: ${{ github.workspace }}/RUSSIA_RP_Krasnodar/Source/GodotStarter/build/RUSSIA_RP_Krasnodar-debug.apk
           if-no-files-found: error
           retention-days: 14
