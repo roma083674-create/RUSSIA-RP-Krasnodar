@@ -105,11 +105,18 @@ jobs:
             exit 1
           fi
 
-      - name: Install Android build template in project
+      - name: Configure standard Android export (no custom Gradle template)
         shell: bash
         run: |
           set -euo pipefail
-          timeout 180s godot --headless --editor --path "$PROJECT_DIR" --install-android-build-template --quit
+          PRESET="$PROJECT_DIR/export_presets.cfg"
+          test -f "$PRESET" || { echo "::error::Android export preset is missing"; exit 1; }
+          if grep -q '^gradle_build/use_gradle_build=' "$PRESET"; then
+            sed -i 's/^gradle_build\/use_gradle_build=.*/gradle_build\/use_gradle_build=false/' "$PRESET"
+          else
+            printf '\n[ preset.0.options ]\ngradle_build/use_gradle_build=false\n' >> "$PRESET"
+          fi
+          grep -n '^gradle_build/use_gradle_build=' "$PRESET"
 
       - name: Export debug APK
         shell: bash
