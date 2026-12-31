@@ -118,7 +118,13 @@ jobs:
           fi
           # SDK overrides are valid only when Gradle export is enabled.
           sed -i '/^gradle_build\/min_sdk=/d; /^gradle_build\/target_sdk=/d' "$PRESET"
-          grep -nE '^gradle_build/(use_gradle_build|min_sdk|target_sdk)=' "$PRESET"
+          # Android package identifiers must use reverse-domain syntax.
+          if grep -q '^package\/unique_name=' "$PRESET"; then
+            sed -i 's|^package/unique_name=.*|package/unique_name="com.russiarp.krasnodar"|' "$PRESET"
+          else
+            sed -i '/^\[preset\.0\.options\]$/a package/unique_name="com.russiarp.krasnodar"' "$PRESET"
+          fi
+          grep -nE '^(gradle_build/use_gradle_build|package/unique_name)=' "$PRESET"
 
       - name: Export debug APK
         shell: bash
