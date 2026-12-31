@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - "RUSSIA_RP_Krasnodar_MASTER_STAGE13_AP3.zip"
       - "Source/GodotStarter/**"
       - ".github/workflows/android-apk.yml"
 
@@ -17,14 +18,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check project files
+      - name: Extract Stage 13 AP3 and locate Godot project
         shell: bash
         run: |
-          test -f Source/GodotStarter/project.godot || {
-            echo "::error::Godot project not found at Source/GodotStarter/project.godot. Upload the Stage 13 AP3 source archive contents first."
+          set -euo pipefail
+          ARCHIVE="RUSSIA_RP_Krasnodar_MASTER_STAGE13_AP3.zip"
+          if [[ -f "$ARCHIVE" ]]; then
+            unzip -oq "$ARCHIVE" -d .
+          fi
+
+          PROJECT_FILE="$(find . -type f -name project.godot -not -path './.git/*' -print -quit)"
+          if [[ -z "$PROJECT_FILE" ]]; then
+            echo "::error::project.godot was not found after extracting Stage 13 AP3."
             exit 1
-          }
-          test -f Source/GodotStarter/Main.tscn
+          fi
+          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
+          if [[ ! -f "$PROJECT_DIR/Main.tscn" ]]; then
+            echo "::error::Main.tscn is missing beside $PROJECT_FILE"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Godot project found: $PROJECT_DIR"
 
       - name: Install Godot and Android export templates
         uses: chickensoft-games/setup-godot@v1
@@ -41,12 +55,26 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
-      - name: Export debug APK
-        working-directory: Source/GodotStarter
+      - name: Check Android export preset
+        shell: bash
         run: |
-          mkdir -p ../../build
-          godot --headless --path . --editor --quit
-          godot --headless --path . --export-debug "Android" ../../build/RUSSIA_RP_Krasnodar-debug.apk
+          if ! grep -q '^\[preset\.' "$PROJECT_DIR/export_presets.cfg"; then
+            echo "::error::No Godot export preset found. Add an Android preset in export_presets.cfg before APK export."
+            exit 1
+          fi
+          if ! grep -q '^name="Android"' "$PROJECT_DIR/export_presets.cfg"; then
+            echo "::error::An export preset named Android is required."
+            exit 1
+          fi
+
+      - name: Import Godot project
+        run: godot --headless --path "$PROJECT_DIR" --editor --quit
+
+      - name: Export debug APK
+        shell: bash
+        run: |
+          mkdir -p build
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android" build/RUSSIA_RP_Krasnodar-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
