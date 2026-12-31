@@ -141,7 +141,7 @@ jobs:
             if grep -q "^\${key} =" "$SETTINGS"; then
               sed -i "s|^\${key} =.*|\${entry}|" "$SETTINGS"
             else
-              printf '%s\\n' "$entry" >> "$SETTINGS"
+              printf '%s\n' "$entry" >> "$SETTINGS"
             fi
           done
           echo "Configured Android SDK path and temporary CI debug keystore"
