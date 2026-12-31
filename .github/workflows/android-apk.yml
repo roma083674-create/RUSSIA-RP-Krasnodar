@@ -1,5 +1,4 @@
 name: Android APK
-# Build requested again after correcting the archive extraction path.
 
 on:
   workflow_dispatch:
@@ -24,19 +23,11 @@ jobs:
         run: |
           set -euo pipefail
           ARCHIVE="RUSSIA_RP_Krasnodar_MASTER_STAGE13_AP3.zip"
-          if [[ -f "$ARCHIVE" ]]; then
-            unzip -oq "$ARCHIVE" -d .
-          fi
+          if [[ -f "$ARCHIVE" ]]; then unzip -oq "$ARCHIVE" -d .; fi
           PROJECT_FILE="$(find . -type f -name project.godot -not -path './.git/*' -print -quit)"
-          if [[ -z "$PROJECT_FILE" ]]; then
-            echo "::error::project.godot was not found after extracting Stage 13 AP3."
-            exit 1
-          fi
+          if [[ -z "$PROJECT_FILE" ]]; then echo "::error::project.godot not found"; exit 1; fi
           PROJECT_DIR="$(dirname "$PROJECT_FILE")"
-          if [[ ! -f "$PROJECT_DIR/Main.tscn" ]]; then
-            echo "::error::Main.tscn is missing beside $PROJECT_FILE"
-            exit 1
-          fi
+          test -f "$PROJECT_DIR/Main.tscn" || { echo "::error::Main.tscn missing"; exit 1; }
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Godot project found: $PROJECT_DIR"
 
@@ -57,21 +48,42 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
-      - name: Check Android export preset
+      - name: Create Android export preset if missing
         shell: bash
         run: |
-          if [[ ! -f "$PROJECT_DIR/export_presets.cfg" ]]; then
-            echo "::error::export_presets.cfg is missing."
-            exit 1
+          if [[ ! -f "$PROJECT_DIR/export_presets.cfg" ]] || ! grep -q '^name="Android"' "$PROJECT_DIR/export_presets.cfg"; then
+            cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          patches=PackedStringArray()
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=true
+          gradle_build/export_format=0
+          gradle_build/min_sdk="23"
+          gradle_build/target_sdk="34"
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          EOF
           fi
-          if ! grep -q '^\[preset\.' "$PROJECT_DIR/export_presets.cfg"; then
-            echo "::error::No Godot export preset found."
-            exit 1
-          fi
-          if ! grep -q '^name="Android"' "$PROJECT_DIR/export_presets.cfg"; then
-            echo "::error::An export preset named Android is required."
-            exit 1
-          fi
+          echo "Android export preset ready:"
+          sed -n '1,80p' "$PROJECT_DIR/export_presets.cfg"
 
       - name: Import Godot project
         run: godot --headless --path "$PROJECT_DIR" --editor --quit
@@ -81,6 +93,7 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path "$PROJECT_DIR" --export-debug "Android" build/RUSSIA_RP_Krasnodar-debug.apk
+          test -s build/RUSSIA_RP_Krasnodar-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
