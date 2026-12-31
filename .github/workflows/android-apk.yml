@@ -6,6 +6,7 @@ on:
     paths:
       - "RUSSIA_RP_Krasnodar_MASTER_STAGE13_AP3.zip"
       - "Source/GodotStarter/**"
+      - "russia_rp_icon.svg"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -30,6 +31,32 @@ jobs:
           test -f "$PROJECT_DIR/Main.tscn" || { echo "::error::Main.tscn missing"; exit 1; }
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Godot project found: $PROJECT_DIR"
+
+      - name: Install RUSSIA RP app icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$GITHUB_WORKSPACE/russia_rp_icon.svg" "$PROJECT_DIR/icon.svg"
+          python3 - "$PROJECT_DIR/project.godot" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          lines = p.read_text().splitlines()
+          start = next((i for i, line in enumerate(lines) if line.strip() == "[application]"), None)
+          if start is None:
+              lines += ["", "[application]", 'config/icon="res://icon.svg"']
+          else:
+              end = next((i for i in range(start + 1, len(lines)) if lines[i].strip().startswith("[")), len(lines))
+              key = 'config/icon='
+              found = next((i for i in range(start + 1, end) if lines[i].strip().startswith(key)), None)
+              if found is None:
+                  lines.insert(end, 'config/icon="res://icon.svg"')
+              else:
+                  lines[found] = 'config/icon="res://icon.svg"'
+          p.write_text("\\n".join(lines) + "\\n")
+          print("Configured RUSSIA RP icon: res://icon.svg")
+          PY
+          test -s "$PROJECT_DIR/icon.svg"
 
       - name: Enable Android ETC2 texture import required by Godot
         shell: bash
