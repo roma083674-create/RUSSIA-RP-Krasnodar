@@ -282,6 +282,7 @@ jobs:
           EOF
           mkdir -p "$PROJECT_DIR/.godot"
           cat > "$PROJECT_DIR/.godot/export_credentials.cfg" <<EOF
+          [preset.0]
           [preset.0.options]
           keystore/debug="$HOME/.android/debug.keystore"
           keystore/debug_user="androiddebugkey"
@@ -337,14 +338,16 @@ jobs:
               printf '%s\\n' "$entry" >> "$SETTINGS"
             fi
           done
-          # Godot 4.3 stores secret export settings outside export_presets.cfg.
-          rm -f "$PROJECT_DIR/.godot/export_credentials.cfg"
-          {
-            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore"
-            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
-            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
-          } >> "$GITHUB_ENV"
-          echo "Android SDK, Java and debug signing environment configured."
+          # Configure debug signing in editor settings as a fallback as well.
+          for entry in 'export/android/debug_keystore = "'"$HOME"'/.android/debug.keystore"' 'export/android/debug_keystore_user = "androiddebugkey"' 'export/android/debug_keystore_pass = "android"'; do
+            key="${entry%% =*}"
+            if grep -q "^${key} =" "$SETTINGS"; then
+              sed -i "s|^${key} =.*|${entry}|" "$SETTINGS"
+            else
+              printf '%s\n' "$entry" >> "$SETTINGS"
+            fi
+          done
+          echo "Android SDK, Java and debug signing configured in credentials and editor settings."
 
       - name: Diagnose and export debug APK
         shell: bash
