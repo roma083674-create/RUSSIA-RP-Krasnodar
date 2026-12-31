@@ -83,6 +83,8 @@ jobs:
           include_filter=""
           exclude_filter=""
           export_path=""
+          patches=PackedStringArray()
+          seed=0
           encryption_include_filters=""
           encryption_exclude_filters=""
           encrypt_pck=false
@@ -93,6 +95,12 @@ jobs:
           
           custom_template/debug=""
           custom_template/release=""
+          keystore/debug=""
+          keystore/debug_user=""
+          keystore/debug_password=""
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
           gradle_build/use_gradle_build=false
           gradle_build/gradle_build_directory=""
           gradle_build/android_source_template=""
@@ -358,7 +366,12 @@ jobs:
           cat "$HOME/.config/godot/editor_settings-4.tres" || true
           echo "=== Android export preset ==="
           cat "$PROJECT_DIR/export_presets.cfg"
+          echo "=== Android template files ==="
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 3 -type f -name "android_*" -print || true
           echo "=== Verbose Android export ==="
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
           set +e
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" build/RUSSIA_RP_Krasnodar-debug.apk 2>&1 | tee android-export.log
           status=${PIPESTATUS[0]}
