@@ -58,6 +58,90 @@ jobs:
           PY
           test -s "$PROJECT_DIR/icon.svg"
 
+      - name: Replace player placeholder with a 3D sedan prototype
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR/main.gd" <<'PY'
+          import re, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          pattern = r'\tvar visual := MeshInstance3D\.new\(\).*?\tplayer\.add_child\(visual\)\n'
+          replacement = """\t# Temporary procedural sedan model; replaces the blue capsule placeholder.
+          \tvar car_body := MeshInstance3D.new()
+          \tcar_body.name = "SedanBody"
+          \tvar body_mesh := BoxMesh.new()
+          \tbody_mesh.size = Vector3(1.82, 0.52, 3.75)
+          \tcar_body.mesh = body_mesh
+          \tvar paint := StandardMaterial3D.new()
+          \tpaint.albedo_color = Color("17212b")
+          \tpaint.metallic = 0.72
+          \tpaint.roughness = 0.24
+          \tcar_body.material_override = paint
+          \tcar_body.position.y = 0.62
+          \tplayer.add_child(car_body)
+          
+          \tvar cabin := MeshInstance3D.new()
+          \tcabin.name = "SedanCabin"
+          \tvar cabin_mesh := BoxMesh.new()
+          \tcabin_mesh.size = Vector3(1.48, 0.66, 1.82)
+          \tcabin.mesh = cabin_mesh
+          \tvar glass := StandardMaterial3D.new()
+          \tglass.albedo_color = Color(0.055, 0.12, 0.17, 0.88)
+          \tglass.metallic = 0.35
+          \tglass.roughness = 0.16
+          \tcabin.material_override = glass
+          \tcabin.position = Vector3(0, 1.16, 0.12)
+          \tplayer.add_child(cabin)
+          
+          \tvar wheel_material := StandardMaterial3D.new()
+          \twheel_material.albedo_color = Color("101214")
+          \twheel_material.roughness = 0.82
+          \tfor x in [-0.94, 0.94]:
+          \t\tfor z in [-1.18, 1.18]:
+          \t\t\tvar wheel := MeshInstance3D.new()
+          \t\t\tvar wheel_mesh := CylinderMesh.new()
+          \t\t\twheel_mesh.top_radius = 0.36
+          \t\t\twheel_mesh.bottom_radius = 0.36
+          \t\t\twheel_mesh.height = 0.22
+          \t\t\twheel.mesh = wheel_mesh
+          \t\t\twheel.material_override = wheel_material
+          \t\t\twheel.rotation.z = PI / 2.0
+          \t\t\twheel.position = Vector3(x, 0.38, z)
+          \t\t\tplayer.add_child(wheel)
+          
+          \tvar front_lights := MeshInstance3D.new()
+          \tvar light_mesh := BoxMesh.new()
+          \tlight_mesh.size = Vector3(1.35, 0.12, 0.08)
+          \tfront_lights.mesh = light_mesh
+          \tvar light_material := StandardMaterial3D.new()
+          \tlight_material.albedo_color = Color("e9f2ff")
+          \tlight_material.emission_enabled = true
+          \tlight_material.emission = Color(0.55, 0.68, 0.85)
+          \tfront_lights.material_override = light_material
+          \tfront_lights.position = Vector3(0, 0.72, -1.89)
+          \tplayer.add_child(front_lights)
+          """
+          s, count = re.subn(pattern, lambda m: replacement, s, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not locate player capsule visual block; refusing unsafe patch")
+          old = """\tvar capsule_shape := CapsuleShape3D.new()
+          \tcapsule_shape.radius = 0.42
+          \tcapsule_shape.height = 1.8
+          \tcollision.shape = capsule_shape
+          \tcollision.position.y = 0.9"""
+          new = """\tvar car_shape := BoxShape3D.new()
+          \tcar_shape.size = Vector3(1.9, 1.05, 3.85)
+          \tcollision.shape = car_shape
+          \tcollision.position.y = 0.55"""
+          if old not in s:
+              raise SystemExit("Could not locate player collision capsule; refusing unsafe patch")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          print("Installed procedural sedan body, cabin, four wheels, headlights and matching collision box.")
+          PY
+
       - name: Inspect Godot scene and gameplay scripts
         shell: bash
         run: |
